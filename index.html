@@ -26,9 +26,11 @@ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--pa
 .tbtn:active{background:var(--line)}
 .targets{display:flex;align-items:center;gap:8px;margin-top:8px}
 .targets span{color:var(--muted);font-size:14px;white-space:nowrap}
-.chip{flex:1;height:42px;border-radius:21px;border:1.5px solid var(--line);background:transparent;font-size:15px;font-weight:600;color:var(--muted)}
+.chip{flex:1;height:38px;border-radius:19px;border:1.5px solid var(--line);background:transparent;font-size:15px;font-weight:600;color:var(--muted)}
 .chip.on{color:#0f1316;border-color:transparent}
 .chip.on[data-l=ko]{background:var(--ko)}.chip.on[data-l=ja]{background:var(--ja)}.chip.on[data-l=en]{background:var(--en)}
+#lisRow .chip.on{background:transparent;border-width:2px}
+#lisRow .chip.on[data-l=ko]{color:var(--ko);border-color:var(--ko)}#lisRow .chip.on[data-l=ja]{color:var(--ja);border-color:var(--ja)}#lisRow .chip.on[data-l=en]{color:var(--en);border-color:var(--en)}
 #feed{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
 .empty{margin:auto;max-width:340px;text-align:center;color:var(--muted);font-size:15px;line-height:1.7}
 .empty b{color:var(--ink)}
@@ -59,7 +61,15 @@ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--pa
 #thr{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);left:30%}
 .side{display:flex;flex-direction:column;gap:6px}
 .side .tbtn{height:34px;font-size:13px}
-#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#2c353d;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
+.ctl{display:flex;align-items:center;gap:8px;padding:8px 12px 0;background:var(--panel);border-top:1px solid var(--line)}
+.ctl>span{font-size:13px;color:var(--muted);white-space:nowrap}
+.ctl input[type=range]{flex:1;accent-color:var(--accent);height:28px}
+#sensMV{font-size:14px;font-weight:700;width:22px;text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:13px;padding:0 9px;height:34px}
+.seg button.on{background:var(--accent);color:#0f1316;font-weight:700}
+.bar{border-top:0}
+#toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);background:#2c353d;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
 #toast.show{opacity:1}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
 #sheet.open{display:flex}
@@ -91,7 +101,13 @@ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--pa
       <button class="tbtn" id="flip" aria-label="화면 뒤집기">뒤집기</button>
       <button class="tbtn" id="openSet">설정</button>
     </div>
-    <div class="targets">
+    <div class="targets" id="lisRow">
+      <span>듣기</span>
+      <button class="chip" data-l="ko">한국어</button>
+      <button class="chip" data-l="ja">日本語</button>
+      <button class="chip" data-l="en">English</button>
+    </div>
+    <div class="targets" id="tgtRow">
       <span>번역</span>
       <button class="chip" data-l="ko">한국어</button>
       <button class="chip" data-l="ja">日本語</button>
@@ -101,12 +117,20 @@ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--pa
 
   <main id="feed">
     <div class="empty" id="empty">
-      <b>● 버튼</b>을 누르면 듣기 시작해요.<br>
+      <b>시작</b>을 누르면 듣기 시작해요.<br>
       한국어·일본어·영어 아무거나 말하면<br>위에서 고른 언어(최대 2개)로 번역돼요.<br><br>
       처음이라면 <b>설정</b>에서 Gemini API 키를 넣어 주세요.
     </div>
   </main>
 
+  <div class="ctl">
+    <span>감도</span>
+    <input type="range" id="sensM" min="1" max="20" step="1" aria-label="마이크 감도">
+    <b id="sensMV"></b>
+    <div class="seg" role="group" aria-label="번역 단위">
+      <button data-u="short">짧게</button><button data-u="mid">보통</button><button data-u="long">길게</button>
+    </div>
+  </div>
   <div class="bar">
     <button id="mic" aria-label="듣기 시작">시작</button>
     <div class="stat">
@@ -126,7 +150,7 @@ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--pa
     <div class="f">
       <label for="key">Gemini API 키</label>
       <div class="row">
-        <input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="AIza로 시작하는 키">
+        <input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="AQ. 또는 AIza로 시작하는 키">
         <button class="sbtn" id="showKey" style="flex:none;width:70px">보기</button>
       </div>
       <div class="hint">무료 키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a><br>키는 이 휴대폰 브라우저에만 저장돼요. 무료 등급에서는 대화 내용이 구글 서비스 개선에 쓰일 수 있어요.</div>
@@ -138,14 +162,13 @@ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--pa
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="autoFb"> 오늘 무료 한도를 다 쓰면 다른 모델로 자동 전환</label>
     </div>
     <div class="f">
-      <label for="sens">마이크 감도: <b id="sensV"></b></label>
-      <input type="range" id="sens" min="1" max="5" step="1">
-      <div class="hint">시끄러운 식당이면 낮게, 조용한 곳이거나 멀리서 말하면 높게.</div>
+      <label for="notes">참고 정보 (선택)</label>
+      <input type="text" id="notes" spellcheck="false" autocomplete="off" placeholder="예: 이름 민수·지훈·하나코 / 신주쿠 이자카야">
+      <div class="hint">같이 있는 사람 이름, 장소, 자주 나오는 단어를 적어 두면 잘못 알아듣는 단어가 줄어요.</div>
     </div>
     <div class="f">
-      <label for="gap">문장 끊는 간격: <b id="gapV"></b></label>
-      <input type="range" id="gap" min="500" max="1500" step="100">
-      <div class="hint">말이 끝나고 이만큼 조용하면 번역을 시작해요. 짧을수록 빠르지만 문장이 잘게 잘려요.</div>
+      <label>감도·번역 단위 맞추는 법</label>
+      <div class="hint"><b>감도</b>(1~20): 아무도 말하지 않을 때 회색 막대보다 <b>노란 선</b>이 조금 위에 오도록 맞추세요. 시끄러운 술집이면 낮게, 조용하거나 멀리서 말하면 높게.<br><b>번역 단위</b>: '길게'는 말이 끝나고 조금 더 기다렸다가 문장을 모아서 번역해요. 정확하지만 늦게 떠요. '짧게'는 빠르지만 잘게 끊겨요.</div>
     </div>
     <div class="f">
       <button class="sbtn" id="test" style="width:100%">키·모델 확인</button>
@@ -170,15 +193,21 @@ const LANGS = {
   other: { name: '기타', short: '··', en: 'Other' }
 };
 const MODELS = [
-  { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (빠름 · 기본)' },
-  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (더 정확 · 조금 느림)' },
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite' },
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (정확 · 추천)' },
+  { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (빠름)' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite' }
 ];
-const SENS_LABEL = ['', '매우 낮음', '낮음', '보통', '높음', '매우 높음'];
-const SENS_RATIO = [0, 5.0, 3.8, 3.0, 2.4, 1.9];
-const SENS_MIN = [0, 0.012, 0.008, 0.005, 0.0035, 0.0025];
-const FRAME_MS = 20, PRE_MS = 400, MAX_MS = 12000, MIN_VOICED_MS = 300, MAX_INFLIGHT = 2;
+/* 감도 1~20: 높을수록 작은 소리도 말로 인식 */
+const sensRatio = v => 6.0 * Math.pow(1.4 / 6.0, (v - 1) / 19);
+const sensMin = v => 0.02 * Math.pow(0.0015 / 0.02, (v - 1) / 19);
+/* 번역 단위: gap=말 끝으로 보는 침묵, minLen=이보다 짧은 말은 더 기다렸다가 이어 붙임, max=최대 길이 */
+const UNITS = {
+  short: { gap: 700, minLen: 800, max: 10000 },
+  mid: { gap: 1000, minLen: 2000, max: 15000 },
+  long: { gap: 1400, minLen: 3500, max: 20000 }
+};
+const FRAME_MS = 20, PRE_MS = 400, MIN_VOICED_MS = 300, MAX_INFLIGHT = 2;
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
 const store = {
@@ -191,10 +220,19 @@ const S = {
   modelCustom: store.get('modelCustom', ''),
   autoFb: store.get('autoFb', true),
   targets: store.get('targets', ['ko', 'ja']),
+  listen: store.get('listen', ['ko', 'ja', 'en']),
   font: store.get('font', 22),
-  sens: store.get('sens', 3),
-  gap: store.get('gap', 800)
+  sens: store.get('sens2', 10),
+  unit: store.get('unit', 'long'),
+  notes: store.get('notes', '')
 };
+/* 예전 버전 설정 옮기기 */
+if (store.get('ver', 1) < 2) {
+  if (S.model === 'gemini-3.1-flash-lite') { S.model = 'gemini-3.5-flash'; store.set('model', S.model); }
+  const old = store.get('sens', null);
+  if (old) { S.sens = [10, 1, 6, 10, 14, 19][old] || 10; store.set('sens2', S.sens); }
+  store.set('ver', 2);
+}
 
 const $ = id => document.getElementById(id);
 const feed = $('feed');
@@ -231,9 +269,10 @@ let activeModel = pickModel();
 
 /* ---------- 화면: 번역 언어 선택, 글자 크기, 뒤집기 ---------- */
 function paintTargets() {
-  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', S.targets.includes(c.dataset.l)));
+  document.querySelectorAll('#tgtRow .chip').forEach(c => c.classList.toggle('on', S.targets.includes(c.dataset.l)));
+  document.querySelectorAll('#lisRow .chip').forEach(c => c.classList.toggle('on', S.listen.includes(c.dataset.l)));
 }
-document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+document.querySelectorAll('#tgtRow .chip').forEach(c => c.addEventListener('click', () => {
   const l = c.dataset.l, i = S.targets.indexOf(l);
   if (i >= 0) {
     if (S.targets.length === 1) { toast('번역 언어는 최소 1개 골라야 해요'); return; }
@@ -243,6 +282,18 @@ document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () =
     if (S.targets.length > 2) S.targets.shift();
   }
   store.set('targets', S.targets); paintTargets();
+}));
+document.querySelectorAll('#lisRow .chip').forEach(c => c.addEventListener('click', () => {
+  const l = c.dataset.l, i = S.listen.indexOf(l);
+  if (i >= 0) {
+    if (S.listen.length === 1) { toast('듣는 언어는 최소 1개 골라야 해요'); return; }
+    S.listen.splice(i, 1);
+  } else {
+    S.listen.push(l);
+  }
+  S.listen.sort((a, b) => ['ko', 'ja', 'en'].indexOf(a) - ['ko', 'ja', 'en'].indexOf(b));
+  store.set('listen', S.listen); paintTargets();
+  toast('듣는 언어: ' + S.listen.map(x => LANGS[x].name).join(', '));
 }));
 function paintFont() { document.documentElement.style.setProperty('--fs', S.font + 'px'); }
 $('fMinus').onclick = () => { S.font = Math.max(14, S.font - 2); store.set('font', S.font); paintFont(); };
@@ -301,15 +352,19 @@ function removeItem(it) {
 
 /* ---------- Gemini 호출 ---------- */
 const SYS = [
-  'You are a live interpreter at a table where people speak Korean, Japanese and English.',
-  'Each request contains one short clip from a phone microphone lying on the table.',
+  'You are a skilled live interpreter sitting at a table in a lively bar or restaurant in Japan with friends who speak Korean, Japanese and English.',
+  'Each request contains one clip from a phone microphone lying on the table. There may be background noise, music and other tables talking.',
   'Rules:',
-  '- Transcribe exactly what is said, in its original language and normal writing system (Japanese with kanji/kana, Korean in Hangul). Add natural punctuation. Do not summarize.',
-  '- Set "lang" to the spoken language: "ko", "ja", "en", or "other". If languages are mixed, use the main one.',
-  '- Translate the transcription into each requested target language naturally and conversationally. Keep names, numbers and the speaker\'s tone (polite or casual).',
+  '- First understand what the speaker means as a whole sentence, using the recent conversation and the reference notes as context.',
+  '- Transcribe the words of the people at this table in their original language and normal writing system (Japanese with kanji/kana, Korean in Hangul), with natural punctuation. Focus on the clearest, closest voice and ignore distant background chatter and music.',
+  '- If a word is unclear, choose the most plausible word that fits the sentence and the context. If a part is truly unintelligible, leave it out. Never write nonsense, strange or made-up words.',
+  '- Translate by meaning into natural spoken sentences, not word by word. Keep names, numbers, food and drink names, and the casual or polite tone.',
+  '- The request lists the languages the people at this table speak. Assume the speech is in one of those languages and recognize it as that language.',
+  '- People often mix in words from another language (for example English words inside Japanese or Korean, or Japanese words inside Korean). Treat the whole utterance as one sentence in its main language: keep those words as they were said (an English word may stay in English or be written in katakana), do not split or re-interpret the sentence as another language, and translate the whole meaning naturally.',
+  '- Set "lang" to the main spoken language of the sentence: "ko", "ja", "en", or "other".',
   '- If a target language is the same as the spoken language, copy the transcription unchanged into that field.',
-  '- If the clip has no clear human speech (silence, background noise, music, dishes, coughing, unintelligible murmur), return "lang": "none" and empty strings. Never guess or invent words.',
-  '- Recent conversation is given only as context for names and pronouns. Do not translate or repeat it.',
+  '- If the clip has no clear speech from the table (silence, noise, music, dishes, coughing, unintelligible murmur), return "lang": "none" and empty strings. Never guess or invent speech.',
+  '- The recent conversation is context only. Do not translate or repeat it.',
   'Return only the JSON object.'
 ].join('\n');
 
@@ -327,9 +382,11 @@ function schemaFor(targets) {
   return { type: 'OBJECT', properties: props, required: keys, propertyOrdering: keys };
 }
 function buildBody(it, model) {
-  const ctx = history.slice(-4).map(h => '[' + h.lang + '] ' + h.text).join('\n') || '(none)';
+  const ctx = history.slice(-6).map(h => '[' + h.lang + '] ' + h.text).join('\n') || '(none)';
+  const notes = (S.notes || '').trim();
   const tg = it.targets.map(t => t + ' (' + LANGS[t].en + ')').join(', ');
-  const prompt = 'Target languages: ' + tg + '\nRecent conversation:\n' + ctx +
+  const sp = (it.listen || ['ko', 'ja', 'en']).map(l => LANGS[l].en).join(', ');
+  const prompt = 'Languages spoken at this table: ' + sp + '\nTarget languages: ' + tg + (notes ? '\nReference notes (names, places, words that may come up): ' + notes : '') + '\nRecent conversation:\n' + ctx +
     '\n\nReturn JSON with keys: "lang", "text", ' + it.targets.map(t => '"' + t + '"').join(', ') + '.';
   const gc = { responseMimeType: 'application/json', maxOutputTokens: 2048 };
   if (!/^gemini-3/.test(model)) gc.temperature = 0.2;
@@ -357,7 +414,7 @@ function apiError(status, j) {
     e.daily = !!(qf && (qf.violations || []).some(v => /PerDay/i.test((v.quotaId || '') + (v.quotaMetric || ''))));
     if (!e.daily && /per day|daily/i.test(raw)) e.daily = true;
     e.message = e.daily ? '오늘 무료 사용량을 다 썼어요' : '무료 사용량 한도(분당)에 걸렸어요';
-  } else if (/API key not valid|API_KEY_INVALID/i.test(raw)) {
+  } else if (status === 401 || /API key not valid|API_KEY_INVALID/i.test(raw)) {
     e.message = 'API 키가 올바르지 않아요. 설정에서 확인해 주세요.';
   } else if (status === 403) {
     e.message = '이 키로는 사용할 수 없어요(권한 없음). 새 키를 만들어 보세요.';
@@ -492,7 +549,7 @@ function onFrame(f) {
     const p = a[Math.floor(a.length * 0.15)];
     V.floor = V.floor * 0.7 + p * 0.3;
   }
-  const thr = Math.max(SENS_MIN[S.sens], V.floor * SENS_RATIO[S.sens]);
+  const thr = Math.max(sensMin(S.sens), V.floor * sensRatio(S.sens));
   meter(rms, thr);
   if (V.n < 25) return; // 처음 0.5초는 소음 측정만
 
@@ -505,15 +562,18 @@ function onFrame(f) {
     }
   } else {
     V.seg.push(f);
-    if (rms > thr * 0.75) { V.voiced++; V.silent = 0; } else V.silent++;
-    if (V.silent * FRAME_MS >= S.gap) endSegment(false);
-    else if (V.seg.length * FRAME_MS >= MAX_MS) endSegment(true);
+    if (rms > thr * 0.6) { V.voiced++; V.silent = 0; } else V.silent++;
+    const U = UNITS[S.unit] || UNITS.long;
+    // 짧은 말(한두 단어)은 바로 보내지 않고, 다음 말과 이어 붙이도록 더 기다림
+    const need = V.voiced * FRAME_MS < U.minLen ? Math.min(U.gap * 2.5, 4000) : U.gap;
+    if (V.silent * FRAME_MS >= need) endSegment(false);
+    else if (V.seg.length * FRAME_MS >= U.max) endSegment(true);
   }
 }
 function endSegment(forced) {
   let frames = V.seg;
   const voicedMs = V.voiced * FRAME_MS;
-  const trailing = forced ? 0 : Math.max(0, V.silent - 12); // 끝의 긴 침묵은 잘라냄
+  const trailing = forced ? 0 : Math.max(0, V.silent - 15); // 끝의 긴 침묵은 잘라냄
   if (trailing) frames = frames.slice(0, frames.length - trailing);
   V.seg = []; V.voiced = 0; V.silent = 0; V.run = 0;
   if (forced) { V.speaking = true; V.seg = frames.slice(-10); } // 긴 말은 이어서 계속 받기
@@ -524,15 +584,27 @@ function endSegment(forced) {
   let len = 0; frames.forEach(x => len += x.length);
   const all = new Float32Array(len); let o = 0;
   frames.forEach(x => { all.set(x, o); o += x.length; });
-  const pcm = normalize(downsample(all, sr));
   const now = new Date();
   const it = {
-    b64: b64(wav16k(pcm)),
+    b64: null,
     targets: S.targets.slice(),
+    listen: S.listen.slice(),
     time: now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0') + ':' + now.getSeconds().toString().padStart(2, '0'),
     status: 'queued'
   };
-  items.push(it); renderItem(it); enqueue(it);
+  items.push(it); renderItem(it);
+  resample16k(all, sr).then(x => { it.b64 = b64(wav16k(normalize(x))); enqueue(it); });
+}
+async function resample16k(x, rate) {
+  if (rate === 16000) return x;
+  try {
+    const oc = new OfflineAudioContext(1, Math.ceil(x.length * 16000 / rate), 16000);
+    const buf = oc.createBuffer(1, x.length, rate);
+    buf.copyToChannel(x, 0);
+    const src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
+    const r = await oc.startRendering();
+    return r.getChannelData(0).slice();
+  } catch (e) { return downsample(x, rate); }
 }
 function downsample(x, rate) {
   if (rate === 16000) return x;
@@ -587,6 +659,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function start() {
+  if (location.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    toast('파일로 열면 마이크를 쓸 수 없어요. GitHub Pages의 https:// 주소로 열어 주세요.', 6000); return;
+  }
   if (!S.key) { openSettings(); toast('먼저 Gemini API 키를 넣어 주세요'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저는 마이크를 쓸 수 없어요. 크롬에서 https 주소로 열어 주세요.', 4000); return; }
   try {
@@ -664,14 +739,19 @@ MODELS.forEach(m => { const o = el('option', '', m.label); o.value = m.id; sel.a
 function openSettings() {
   $('key').value = S.key; sel.value = MODELS.some(m => m.id === S.model) ? S.model : MODELS[0].id;
   $('modelCustom').value = S.modelCustom; $('autoFb').checked = S.autoFb;
-  $('sens').value = S.sens; $('gap').value = S.gap; $('testOut').textContent = '';
-  paintSliders(); $('sheet').classList.add('open');
+  $('notes').value = S.notes; $('testOut').textContent = '';
+  $('sheet').classList.add('open');
 }
-function paintSliders() {
-  $('sensV').textContent = SENS_LABEL[+$('sens').value];
-  $('gapV').textContent = (+$('gap').value / 1000).toFixed(1) + '초';
+/* 메인 화면: 감도, 번역 단위 */
+function paintCtl() {
+  $('sensM').value = S.sens; $('sensMV').textContent = S.sens;
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.u === S.unit));
 }
-$('sens').oninput = paintSliders; $('gap').oninput = paintSliders;
+$('sensM').oninput = () => { S.sens = +$('sensM').value; $('sensMV').textContent = S.sens; store.set('sens2', S.sens); };
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  S.unit = b.dataset.u; store.set('unit', S.unit); paintCtl();
+  toast({ short: '짧게: 빠르지만 잘게 끊겨요', mid: '보통: 속도와 문장 길이의 중간', long: '길게: 문장을 모아서 정확하게 (조금 늦게 떠요)' }[S.unit]);
+});
 $('openSet').onclick = openSettings;
 $('cancelSet').onclick = () => $('sheet').classList.remove('open');
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').classList.remove('open'); });
@@ -681,8 +761,8 @@ $('showKey').onclick = () => {
 };
 $('saveSet').onclick = () => {
   S.key = $('key').value.trim(); S.model = sel.value; S.modelCustom = $('modelCustom').value.trim();
-  S.autoFb = $('autoFb').checked; S.sens = +$('sens').value; S.gap = +$('gap').value;
-  ['key', 'model', 'modelCustom', 'autoFb', 'sens', 'gap'].forEach(k => store.set(k, S[k]));
+  S.autoFb = $('autoFb').checked; S.notes = $('notes').value.trim();
+  ['key', 'model', 'modelCustom', 'autoFb', 'notes'].forEach(k => store.set(k, S[k]));
   activeModel = pickModel(); safeMode = false;
   $('sheet').classList.remove('open'); toast('저장했어요');
 };
@@ -705,7 +785,7 @@ $('test').onclick = async () => {
 };
 
 /* ---------- 시작 ---------- */
-paintTargets(); paintFont(); updateStatus();
+paintTargets(); paintFont(); paintCtl(); updateStatus();
 if (!S.key) setTimeout(openSettings, 300);
 }
 </script>
