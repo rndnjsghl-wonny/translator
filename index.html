@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1316">
+<meta name="mobile-web-app-capable" content="yes">
+<title>3언어 통역</title>
+<style>
+:root{
+  --bg:#0f1316; --panel:#171d22; --card:#1b2228; --line:#2a333b;
+  --ink:#f1f4f6; --muted:#9aa6b0; --accent:#ffcc4d; --rec:#ff4d5e;
+  --ko:#5aa9ff; --ja:#ff7a7a; --en:#47d49c; --other:#c9a3ff;
+  --fs:22px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR","Noto Sans JP",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100dvh;transition:transform .35s ease}
+#app.flip{transform:rotate(180deg)}
+button{font:inherit;color:inherit;cursor:pointer}
+header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:6px}
+.top h1{font-size:17px;margin:0;flex:1;font-weight:700;letter-spacing:-.01em}
+.tbtn{background:transparent;border:1px solid var(--line);border-radius:10px;height:40px;min-width:40px;padding:0 10px;font-size:15px}
+.tbtn:active{background:var(--line)}
+.targets{display:flex;align-items:center;gap:8px;margin-top:8px}
+.targets span{color:var(--muted);font-size:14px;white-space:nowrap}
+.chip{flex:1;height:42px;border-radius:21px;border:1.5px solid var(--line);background:transparent;font-size:15px;font-weight:600;color:var(--muted)}
+.chip.on{color:#0f1316;border-color:transparent}
+.chip.on[data-l=ko]{background:var(--ko)}.chip.on[data-l=ja]{background:var(--ja)}.chip.on[data-l=en]{background:var(--en)}
+#feed{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.empty{margin:auto;max-width:340px;text-align:center;color:var(--muted);font-size:15px;line-height:1.7}
+.empty b{color:var(--ink)}
+.card{background:var(--card);border-radius:14px;padding:10px 14px 12px;border-left:4px solid var(--line)}
+.card[data-l=ko]{border-left-color:var(--ko)}.card[data-l=ja]{border-left-color:var(--ja)}.card[data-l=en]{border-left-color:var(--en)}.card[data-l=other]{border-left-color:var(--other)}
+.meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:2px}
+.badge{font-weight:700;font-size:12px;padding:1px 7px;border-radius:6px;background:var(--line);color:var(--ink)}
+.badge[data-l=ko]{background:var(--ko);color:#0f1316}.badge[data-l=ja]{background:var(--ja);color:#0f1316}.badge[data-l=en]{background:var(--en);color:#0f1316}
+.orig{font-size:calc(var(--fs) * .72);color:#c4ccd3;line-height:1.45;overflow-wrap:anywhere}
+.tr{display:flex;gap:8px;align-items:baseline;margin-top:6px}
+.tl{flex:none;font-size:11px;font-weight:800;width:24px;text-align:center;border-radius:4px;padding:1px 0;color:#0f1316}
+.tl[data-l=ko]{background:var(--ko)}.tl[data-l=ja]{background:var(--ja)}.tl[data-l=en]{background:var(--en)}
+.tt{font-size:var(--fs);line-height:1.38;font-weight:600;overflow-wrap:anywhere}
+.wait{color:var(--muted);font-size:15px;display:flex;align-items:center;gap:8px}
+.dots::after{content:"";animation:d 1.2s steps(4) infinite}
+@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.err{color:#ffb4b4;font-size:14px}
+.retry{margin-top:6px;background:var(--line);border:0;border-radius:8px;padding:6px 12px;font-size:14px}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:var(--panel);border-top:1px solid var(--line)}
+#mic{flex:none;width:64px;height:64px;border-radius:50%;border:0;background:var(--accent);color:#0f1316;font-size:15px;font-weight:800;box-shadow:0 0 0 0 rgba(255,77,94,.5)}
+#mic.on{background:var(--rec);color:#fff}
+#mic.talk{animation:p 1s ease-out infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(255,77,94,.55)}100%{box-shadow:0 0 0 14px rgba(255,77,94,0)}}
+.stat{flex:1;display:flex;flex-direction:column;gap:6px}
+#status{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{height:8px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
+#lvl{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--en);border-radius:4px;transition:width .06s linear}
+#thr{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);left:30%}
+.side{display:flex;flex-direction:column;gap:6px}
+.side .tbtn{height:34px;font-size:13px}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#2c353d;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
+#toast.show{opacity:1}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#sheet.open{display:flex}
+.panel{background:var(--panel);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.panel h2{margin:0 0 12px;font-size:19px}
+.f{margin-bottom:16px}
+.f label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.f input[type=text],.f input[type=password],.f select{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.f input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}
+.hint a{color:var(--accent)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.pbtn{height:48px;border-radius:12px;border:0;background:var(--accent);color:#0f1316;font-weight:700;font-size:16px}
+.sbtn{height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:16px}
+#testOut{font-size:14px;margin-top:8px;min-height:20px}
+.hint,.empty,.f label,#toast,.err,.k{word-break:keep-all;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="top">
+      <h1>3언어 통역</h1>
+      <button class="tbtn" id="fMinus" aria-label="글자 작게">A−</button>
+      <button class="tbtn" id="fPlus" aria-label="글자 크게">A+</button>
+      <button class="tbtn" id="flip" aria-label="화면 뒤집기">뒤집기</button>
+      <button class="tbtn" id="openSet">설정</button>
+    </div>
+    <div class="targets">
+      <span>번역</span>
+      <button class="chip" data-l="ko">한국어</button>
+      <button class="chip" data-l="ja">日本語</button>
+      <button class="chip" data-l="en">English</button>
+    </div>
+  </header>
+
+  <main id="feed">
+    <div class="empty" id="empty">
+      <b>● 버튼</b>을 누르면 듣기 시작해요.<br>
+      한국어·일본어·영어 아무거나 말하면<br>위에서 고른 언어(최대 2개)로 번역돼요.<br><br>
+      처음이라면 <b>설정</b>에서 Gemini API 키를 넣어 주세요.
+    </div>
+  </main>
+
+  <div class="bar">
+    <button id="mic" aria-label="듣기 시작">시작</button>
+    <div class="stat">
+      <div id="status">대기 중</div>
+      <div class="meter"><div id="lvl"></div><div id="thr"></div></div>
+    </div>
+    <div class="side">
+      <button class="tbtn" id="copy">복사</button>
+      <button class="tbtn" id="clear">지우기</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheet">
+  <div class="panel">
+    <h2>설정</h2>
+    <div class="f">
+      <label for="key">Gemini API 키</label>
+      <div class="row">
+        <input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="AIza로 시작하는 키">
+        <button class="sbtn" id="showKey" style="flex:none;width:70px">보기</button>
+      </div>
+      <div class="hint">무료 키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a><br>키는 이 휴대폰 브라우저에만 저장돼요. 무료 등급에서는 대화 내용이 구글 서비스 개선에 쓰일 수 있어요.</div>
+    </div>
+    <div class="f">
+      <label for="model">모델</label>
+      <select id="model"></select>
+      <input type="text" id="modelCustom" placeholder="직접 입력 (비워 두면 위에서 고른 모델)" style="margin-top:8px" spellcheck="false" autocomplete="off">
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="autoFb"> 오늘 무료 한도를 다 쓰면 다른 모델로 자동 전환</label>
+    </div>
+    <div class="f">
+      <label for="sens">마이크 감도: <b id="sensV"></b></label>
+      <input type="range" id="sens" min="1" max="5" step="1">
+      <div class="hint">시끄러운 식당이면 낮게, 조용한 곳이거나 멀리서 말하면 높게.</div>
+    </div>
+    <div class="f">
+      <label for="gap">문장 끊는 간격: <b id="gapV"></b></label>
+      <input type="range" id="gap" min="500" max="1500" step="100">
+      <div class="hint">말이 끝나고 이만큼 조용하면 번역을 시작해요. 짧을수록 빠르지만 문장이 잘게 잘려요.</div>
+    </div>
+    <div class="f">
+      <button class="sbtn" id="test" style="width:100%">키·모델 확인</button>
+      <div id="testOut"></div>
+    </div>
+    <div class="row">
+      <button class="sbtn" id="cancelSet">닫기</button>
+      <button class="pbtn" id="saveSet">저장</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+{
+/* ---------- 설정값 ---------- */
+const LANGS = {
+  ko: { name: '한국어', short: 'KO', en: 'Korean' },
+  ja: { name: '日本語', short: 'JA', en: 'Japanese' },
+  en: { name: 'English', short: 'EN', en: 'English' },
+  other: { name: '기타', short: '··', en: 'Other' }
+};
+const MODELS = [
+  { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (빠름 · 기본)' },
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (더 정확 · 조금 느림)' },
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
+];
+const SENS_LABEL = ['', '매우 낮음', '낮음', '보통', '높음', '매우 높음'];
+const SENS_RATIO = [0, 5.0, 3.8, 3.0, 2.4, 1.9];
+const SENS_MIN = [0, 0.012, 0.008, 0.005, 0.0035, 0.0025];
+const FRAME_MS = 20, PRE_MS = 400, MAX_MS = 12000, MIN_VOICED_MS = 300, MAX_INFLIGHT = 2;
+const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('tl3.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('tl3.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const S = {
+  key: store.get('key', ''),
+  model: store.get('model', MODELS[0].id),
+  modelCustom: store.get('modelCustom', ''),
+  autoFb: store.get('autoFb', true),
+  targets: store.get('targets', ['ko', 'ja']),
+  font: store.get('font', 22),
+  sens: store.get('sens', 3),
+  gap: store.get('gap', 800)
+};
+
+const $ = id => document.getElementById(id);
+const feed = $('feed');
+
+/* ---------- 작은 도우미 ---------- */
+let toastT;
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function pacificDay() { return new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10); }
+function preferredModel() { return (S.modelCustom || '').trim() || S.model; }
+
+/* 무료 한도 소진 모델 기록 (태평양 시간 자정에 초기화) */
+function exhausted() {
+  const x = store.get('exhausted', {}), d = pacificDay(), out = {};
+  for (const k in x) if (x[k] === d) out[k] = d;
+  return out;
+}
+function markExhausted(m) { const x = exhausted(); x[m] = pacificDay(); store.set('exhausted', x); }
+function pickModel() {
+  const pref = preferredModel(), ex = exhausted();
+  if (!ex[pref] || !S.autoFb) return pref;
+  const alt = MODELS.map(m => m.id).find(id => !ex[id]);
+  return alt || pref;
+}
+let activeModel = pickModel();
+
+/* ---------- 화면: 번역 언어 선택, 글자 크기, 뒤집기 ---------- */
+function paintTargets() {
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', S.targets.includes(c.dataset.l)));
+}
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  const l = c.dataset.l, i = S.targets.indexOf(l);
+  if (i >= 0) {
+    if (S.targets.length === 1) { toast('번역 언어는 최소 1개 골라야 해요'); return; }
+    S.targets.splice(i, 1);
+  } else {
+    S.targets.push(l);
+    if (S.targets.length > 2) S.targets.shift();
+  }
+  store.set('targets', S.targets); paintTargets();
+}));
+function paintFont() { document.documentElement.style.setProperty('--fs', S.font + 'px'); }
+$('fMinus').onclick = () => { S.font = Math.max(14, S.font - 2); store.set('font', S.font); paintFont(); };
+$('fPlus').onclick = () => { S.font = Math.min(44, S.font + 2); store.set('font', S.font); paintFont(); };
+$('flip').onclick = () => $('app').classList.toggle('flip');
+
+/* ---------- 대화 카드 ---------- */
+const items = [];
+const history = [];
+let stickBottom = true;
+feed.addEventListener('scroll', () => {
+  stickBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+});
+function scrollEnd() { if (stickBottom) feed.scrollTop = feed.scrollHeight; }
+
+function renderItem(it) {
+  if (!it.node) {
+    it.node = el('div', 'card');
+    const empty = $('empty'); if (empty) empty.remove();
+    feed.appendChild(it.node);
+  }
+  const n = it.node; n.textContent = '';
+  n.dataset.l = it.lang || '';
+  const meta = el('div', 'meta');
+  if (it.lang && LANGS[it.lang]) { const b = el('span', 'badge', LANGS[it.lang].name); b.dataset.l = it.lang; meta.appendChild(b); }
+  meta.appendChild(el('span', '', it.time));
+  n.appendChild(meta);
+
+  if (it.status === 'done') {
+    n.appendChild(el('div', 'orig' + (it.lang === 'ko' ? ' k' : ''), it.text));
+    for (const t of it.targets) {
+      if (t === it.lang) continue;
+      const v = (it.tr && it.tr[t]) || '';
+      if (!v) continue;
+      const r = el('div', 'tr');
+      const tl = el('span', 'tl', LANGS[t].short); tl.dataset.l = t;
+      r.appendChild(tl); r.appendChild(el('div', 'tt' + (t === 'ko' ? ' k' : ''), v));
+      n.appendChild(r);
+    }
+  } else if (it.status === 'error') {
+    n.appendChild(el('div', 'err', '번역 실패: ' + it.err));
+    const b = el('button', 'retry', '다시 시도');
+    b.onclick = () => { it.status = 'queued'; it.tries = 0; renderItem(it); enqueue(it); };
+    n.appendChild(b);
+  } else {
+    const w = el('div', 'wait');
+    w.appendChild(el('span', 'dots', it.status === 'queued' ? '대기 중' : '번역 중'));
+    n.appendChild(w);
+  }
+  scrollEnd();
+}
+function removeItem(it) {
+  if (it.node) it.node.remove();
+  const i = items.indexOf(it); if (i >= 0) items.splice(i, 1);
+}
+
+/* ---------- Gemini 호출 ---------- */
+const SYS = [
+  'You are a live interpreter at a table where people speak Korean, Japanese and English.',
+  'Each request contains one short clip from a phone microphone lying on the table.',
+  'Rules:',
+  '- Transcribe exactly what is said, in its original language and normal writing system (Japanese with kanji/kana, Korean in Hangul). Add natural punctuation. Do not summarize.',
+  '- Set "lang" to the spoken language: "ko", "ja", "en", or "other". If languages are mixed, use the main one.',
+  '- Translate the transcription into each requested target language naturally and conversationally. Keep names, numbers and the speaker\'s tone (polite or casual).',
+  '- If a target language is the same as the spoken language, copy the transcription unchanged into that field.',
+  '- If the clip has no clear human speech (silence, background noise, music, dishes, coughing, unintelligible murmur), return "lang": "none" and empty strings. Never guess or invent words.',
+  '- Recent conversation is given only as context for names and pronouns. Do not translate or repeat it.',
+  'Return only the JSON object.'
+].join('\n');
+
+let safeMode = false; // 모델이 일부 옵션을 거부하면 단순한 요청으로 전환
+
+function thinkingFor(model) {
+  if (/^gemini-3/.test(model) && !/pro/.test(model)) return { thinkingLevel: 'minimal' };
+  if (/^gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 };
+  return null;
+}
+function schemaFor(targets) {
+  const props = { lang: { type: 'STRING' }, text: { type: 'STRING' } };
+  targets.forEach(t => { props[t] = { type: 'STRING' }; });
+  const keys = ['lang', 'text', ...targets];
+  return { type: 'OBJECT', properties: props, required: keys, propertyOrdering: keys };
+}
+function buildBody(it, model) {
+  const ctx = history.slice(-4).map(h => '[' + h.lang + '] ' + h.text).join('\n') || '(none)';
+  const tg = it.targets.map(t => t + ' (' + LANGS[t].en + ')').join(', ');
+  const prompt = 'Target languages: ' + tg + '\nRecent conversation:\n' + ctx +
+    '\n\nReturn JSON with keys: "lang", "text", ' + it.targets.map(t => '"' + t + '"').join(', ') + '.';
+  const gc = { responseMimeType: 'application/json', maxOutputTokens: 2048 };
+  if (!/^gemini-3/.test(model)) gc.temperature = 0.2;
+  if (!safeMode) {
+    gc.responseSchema = schemaFor(it.targets);
+    const th = thinkingFor(model); if (th) gc.thinkingConfig = th;
+  }
+  return {
+    systemInstruction: { parts: [{ text: SYS }] },
+    contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: 'audio/wav', data: it.b64 } }] }],
+    generationConfig: gc
+  };
+}
+function apiError(status, j) {
+  const e = new Error('');
+  e.status = status;
+  const er = (j && j.error) || {};
+  const raw = er.message || '';
+  e.raw = raw;
+  const det = er.details || [];
+  if (status === 429) {
+    const ri = det.find(d => /RetryInfo/.test(d['@type'] || ''));
+    if (ri && ri.retryDelay) e.retryMs = Math.ceil(parseFloat(ri.retryDelay) * 1000) + 500;
+    const qf = det.find(d => /QuotaFailure/.test(d['@type'] || ''));
+    e.daily = !!(qf && (qf.violations || []).some(v => /PerDay/i.test((v.quotaId || '') + (v.quotaMetric || ''))));
+    if (!e.daily && /per day|daily/i.test(raw)) e.daily = true;
+    e.message = e.daily ? '오늘 무료 사용량을 다 썼어요' : '무료 사용량 한도(분당)에 걸렸어요';
+  } else if (/API key not valid|API_KEY_INVALID/i.test(raw)) {
+    e.message = 'API 키가 올바르지 않아요. 설정에서 확인해 주세요.';
+  } else if (status === 403) {
+    e.message = '이 키로는 사용할 수 없어요(권한 없음). 새 키를 만들어 보세요.';
+  } else if (status === 404) {
+    e.message = '모델 이름을 찾을 수 없어요. 설정에서 다른 모델을 골라 주세요.';
+  } else if (status >= 500) {
+    e.message = '구글 서버가 잠시 바빠요.';
+  } else {
+    e.message = '오류 ' + status + (raw ? ': ' + raw.slice(0, 120) : '');
+  }
+  return e;
+}
+async function callGemini(it) {
+  const model = activeModel;
+  let res, j;
+  try {
+    res = await fetch(API + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+      body: JSON.stringify(buildBody(it, model))
+    });
+  } catch (err) {
+    const e = new Error('인터넷 연결을 확인해 주세요.'); e.status = 0; throw e;
+  }
+  j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const raw = (j.error && j.error.message) || '';
+    if (res.status === 400 && !safeMode && !/API key/i.test(raw) && /thinking|schema|Unknown name|Invalid JSON payload|not supported/i.test(raw)) {
+      safeMode = true;
+      return callGemini(it);
+    }
+    const e = apiError(res.status, j); e.model = model; throw e;
+  }
+  const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+  const txt = parts.filter(p => !p.thought).map(p => p.text || '').join('');
+  return parseResult(txt, it.targets);
+}
+function normLang(l) {
+  l = String(l || '').toLowerCase().trim();
+  if (/^(ko|kor|korean|한국)/.test(l)) return 'ko';
+  if (/^(ja|jp|jpn|japanese|日本)/.test(l)) return 'ja';
+  if (/^(en|eng|english)/.test(l)) return 'en';
+  if (!l || /none|silen|noise/.test(l)) return 'none';
+  return 'other';
+}
+function parseResult(txt, targets) {
+  let o = null;
+  try { o = JSON.parse(txt); } catch (e) {
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (m) { try { o = JSON.parse(m[0]); } catch (e2) {} }
+  }
+  if (!o || typeof o !== 'object') throw Object.assign(new Error('응답을 읽지 못했어요'), { status: -1 });
+  const tr = {};
+  targets.forEach(t => { tr[t] = typeof o[t] === 'string' ? o[t].trim() : ''; });
+  if (o.translations && typeof o.translations === 'object') targets.forEach(t => { if (!tr[t] && o.translations[t]) tr[t] = String(o.translations[t]).trim(); });
+  return { lang: normLang(o.lang), text: String(o.text || '').trim(), tr };
+}
+
+/* ---------- 요청 대기열 (분당 한도 대비) ---------- */
+const queue = [];
+let inflight = 0, pauseUntil = 0, pumpT = null;
+function enqueue(it, front) { front ? queue.unshift(it) : queue.push(it); pump(); }
+function pump() {
+  const now = Date.now();
+  if (now < pauseUntil) {
+    if (!pumpT) pumpT = setTimeout(() => { pumpT = null; pump(); }, pauseUntil - now + 50);
+    updateStatus(); return;
+  }
+  while (inflight < MAX_INFLIGHT && queue.length) {
+    const it = queue.shift(); inflight++;
+    work(it).finally(() => { inflight--; pump(); });
+  }
+  updateStatus();
+}
+async function work(it) {
+  it.status = 'working'; renderItem(it);
+  try {
+    const r = await callGemini(it);
+    if (r.lang === 'none' || !r.text) { removeItem(it); return; }
+    it.lang = r.lang; it.text = r.text; it.tr = r.tr; it.status = 'done';
+    it.b64 = null; // 메모리 절약
+    history.push({ lang: r.lang, text: r.text });
+    if (history.length > 20) history.shift();
+    renderItem(it);
+  } catch (e) {
+    it.tries = (it.tries || 0) + 1;
+    if (e.status === 429) {
+      if (e.daily) {
+        markExhausted(e.model || activeModel);
+        const next = S.autoFb ? MODELS.map(m => m.id).find(id => !exhausted()[id]) : null;
+        if (next) {
+          toast('오늘 ' + activeModel + ' 무료 한도를 다 써서 ' + next + '(으)로 바꿨어요', 4000);
+          activeModel = next;
+          it.status = 'queued'; renderItem(it); enqueue(it, true); return;
+        }
+        it.status = 'error'; it.err = '오늘 무료 사용량을 모두 썼어요. 일본 시간 오후 4~5시쯤 다시 채워져요.'; renderItem(it); return;
+      }
+      const wait = Math.min(e.retryMs || 15000, 60000);
+      pauseUntil = Math.max(pauseUntil, Date.now() + wait);
+      toast('무료 한도(분당)에 걸려서 ' + Math.round(wait / 1000) + '초 뒤에 이어서 번역해요', 3500);
+      it.status = 'queued'; renderItem(it); enqueue(it, true); return;
+    }
+    if ((e.status >= 500 || e.status === 0 || e.status === -1) && it.tries < 3) {
+      it.status = 'queued'; renderItem(it);
+      setTimeout(() => enqueue(it, true), 1500 * it.tries);
+      return;
+    }
+    it.status = 'error'; it.err = e.message || '알 수 없는 오류'; renderItem(it);
+  }
+}
+
+/* ---------- 마이크 + 말소리 감지 ---------- */
+let ctx = null, stream = null, src = null, node = null, sink = null, running = false;
+let sr = 48000, frameLen = 960, carry = new Float32Array(0);
+const V = { speaking: false, run: 0, silent: 0, seg: [], voiced: 0, pre: [], hist: [], floor: 0.004, n: 0 };
+
+function feedSamples(chunk) {
+  let buf = chunk;
+  if (carry.length) { buf = new Float32Array(carry.length + chunk.length); buf.set(carry); buf.set(chunk, carry.length); }
+  let i = 0;
+  for (; i + frameLen <= buf.length; i += frameLen) onFrame(buf.slice(i, i + frameLen));
+  carry = buf.slice(i);
+}
+function onFrame(f) {
+  let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i];
+  const rms = Math.sqrt(s / f.length);
+  V.n++;
+  // 배경 소음 추정: 최근 4초 중 하위 15% 값
+  V.hist.push(rms); if (V.hist.length > 200) V.hist.shift();
+  if (V.n % 10 === 0 && V.hist.length >= 25) {
+    const a = V.hist.slice().sort((x, y) => x - y);
+    const p = a[Math.floor(a.length * 0.15)];
+    V.floor = V.floor * 0.7 + p * 0.3;
+  }
+  const thr = Math.max(SENS_MIN[S.sens], V.floor * SENS_RATIO[S.sens]);
+  meter(rms, thr);
+  if (V.n < 25) return; // 처음 0.5초는 소음 측정만
+
+  if (!V.speaking) {
+    V.pre.push(f); if (V.pre.length > PRE_MS / FRAME_MS) V.pre.shift();
+    V.run = rms > thr ? V.run + 1 : 0;
+    if (V.run >= 3) {
+      V.speaking = true; V.seg = V.pre.slice(); V.pre = []; V.voiced = V.run; V.silent = 0;
+      $('mic').classList.add('talk'); updateStatus();
+    }
+  } else {
+    V.seg.push(f);
+    if (rms > thr * 0.75) { V.voiced++; V.silent = 0; } else V.silent++;
+    if (V.silent * FRAME_MS >= S.gap) endSegment(false);
+    else if (V.seg.length * FRAME_MS >= MAX_MS) endSegment(true);
+  }
+}
+function endSegment(forced) {
+  let frames = V.seg;
+  const voicedMs = V.voiced * FRAME_MS;
+  const trailing = forced ? 0 : Math.max(0, V.silent - 12); // 끝의 긴 침묵은 잘라냄
+  if (trailing) frames = frames.slice(0, frames.length - trailing);
+  V.seg = []; V.voiced = 0; V.silent = 0; V.run = 0;
+  if (forced) { V.speaking = true; V.seg = frames.slice(-10); } // 긴 말은 이어서 계속 받기
+  else { V.speaking = false; $('mic').classList.remove('talk'); }
+  updateStatus();
+  if (voicedMs < MIN_VOICED_MS) return;
+
+  let len = 0; frames.forEach(x => len += x.length);
+  const all = new Float32Array(len); let o = 0;
+  frames.forEach(x => { all.set(x, o); o += x.length; });
+  const pcm = normalize(downsample(all, sr));
+  const now = new Date();
+  const it = {
+    b64: b64(wav16k(pcm)),
+    targets: S.targets.slice(),
+    time: now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0') + ':' + now.getSeconds().toString().padStart(2, '0'),
+    status: 'queued'
+  };
+  items.push(it); renderItem(it); enqueue(it);
+}
+function downsample(x, rate) {
+  if (rate === 16000) return x;
+  const r = rate / 16000, n = Math.floor(x.length / r), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * r), b = Math.min(x.length, Math.floor((i + 1) * r));
+    let s = 0; for (let j = a; j < b; j++) s += x[j];
+    out[i] = s / Math.max(1, b - a);
+  }
+  return out;
+}
+function normalize(x) {
+  let p = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > p) p = a; }
+  if (p > 0 && p < 0.5) { const g = Math.min(8, 0.8 / p); for (let i = 0; i < x.length; i++) x[i] *= g; }
+  return x;
+}
+function wav16k(f) {
+  const n = f.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, f[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Uint8Array(b);
+}
+function b64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+let lastMeter = 0;
+function meter(rms, thr) {
+  const now = performance.now(); if (now - lastMeter < 50) return; lastMeter = now;
+  const scale = v => Math.min(100, Math.sqrt(v / 0.15) * 100);
+  $('lvl').style.width = scale(rms) + '%';
+  $('lvl').style.background = rms > thr ? 'var(--en)' : '#4b5660';
+  $('thr').style.left = scale(thr) + '%';
+}
+
+const WORKLET = `class Cap extends AudioWorkletProcessor{constructor(o){super();this.n=o.processorOptions.frame;this.b=new Float32Array(this.n);this.i=0}
+process(inp){const c=inp[0]&&inp[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.i++]=c[k];if(this.i===this.n){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(this.n);this.i=0}}}return true}}
+registerProcessor('cap',Cap);`;
+
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (running && document.visibilityState === 'visible') keepAwake();
+});
+
+async function start() {
+  if (!S.key) { openSettings(); toast('먼저 Gemini API 키를 넣어 주세요'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저는 마이크를 쓸 수 없어요. 크롬에서 https 주소로 열어 주세요.', 4000); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) {
+    toast('마이크 권한이 필요해요. 주소창 왼쪽 아이콘 → 권한에서 마이크를 허용해 주세요.', 5000); return;
+  }
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try { await ctx.resume(); } catch (e) {}
+  sr = ctx.sampleRate; frameLen = Math.round(sr * FRAME_MS / 1000); carry = new Float32Array(0);
+  Object.assign(V, { speaking: false, run: 0, silent: 0, seg: [], voiced: 0, pre: [], hist: [], floor: 0.004, n: 0 });
+  src = ctx.createMediaStreamSource(stream);
+  sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
+  try {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, 'cap', { processorOptions: { frame: frameLen } });
+    node.port.onmessage = ev => feedSamples(ev.data);
+  } catch (e) {
+    node = ctx.createScriptProcessor(2048, 1, 1);
+    node.onaudioprocess = ev => feedSamples(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  }
+  src.connect(node); node.connect(sink);
+  running = true; activeModel = pickModel();
+  $('mic').classList.add('on'); $('mic').textContent = '정지'; $('mic').setAttribute('aria-label', '듣기 정지');
+  keepAwake(); updateStatus();
+}
+function stop() {
+  if (V.speaking) endSegment(false);
+  running = false;
+  try { src && src.disconnect(); node && node.disconnect(); } catch (e) {}
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) ctx.close().catch(() => {});
+  ctx = stream = src = node = null;
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  $('mic').classList.remove('on', 'talk'); $('mic').textContent = '시작'; $('mic').setAttribute('aria-label', '듣기 시작');
+  $('lvl').style.width = '0';
+  updateStatus();
+}
+$('mic').onclick = () => running ? stop() : start();
+
+function updateStatus() {
+  const busy = inflight + queue.length;
+  let s;
+  if (!running) s = busy ? '정지됨 · 남은 번역 ' + busy : '대기 중';
+  else if (V.speaking) s = '말소리 듣는 중…';
+  else s = '듣는 중';
+  if (running && busy) s += ' · 번역 ' + busy;
+  if (Date.now() < pauseUntil) s += ' · 한도 대기';
+  $('status').textContent = s;
+}
+
+/* ---------- 복사 / 지우기 ---------- */
+$('copy').onclick = async () => {
+  const lines = items.filter(i => i.status === 'done').map(i => {
+    const tr = i.targets.filter(t => t !== i.lang && i.tr[t]).map(t => '  → [' + LANGS[t].short + '] ' + i.tr[t]).join('\n');
+    return '[' + i.time + '] [' + LANGS[i.lang].short + '] ' + i.text + (tr ? '\n' + tr : '');
+  });
+  if (!lines.length) { toast('복사할 내용이 없어요'); return; }
+  try { await navigator.clipboard.writeText(lines.join('\n\n')); toast('대화 내용을 복사했어요'); }
+  catch (e) { toast('복사하지 못했어요'); }
+};
+let clearArm = 0;
+$('clear').onclick = () => {
+  if (Date.now() - clearArm > 3000) { clearArm = Date.now(); toast('한 번 더 누르면 모두 지워져요'); return; }
+  clearArm = 0;
+  items.filter(i => i.status === 'done' || i.status === 'error').forEach(removeItem);
+  history.length = 0;
+  toast('지웠어요');
+};
+
+/* ---------- 설정 창 ---------- */
+const sel = $('model');
+MODELS.forEach(m => { const o = el('option', '', m.label); o.value = m.id; sel.appendChild(o); });
+function openSettings() {
+  $('key').value = S.key; sel.value = MODELS.some(m => m.id === S.model) ? S.model : MODELS[0].id;
+  $('modelCustom').value = S.modelCustom; $('autoFb').checked = S.autoFb;
+  $('sens').value = S.sens; $('gap').value = S.gap; $('testOut').textContent = '';
+  paintSliders(); $('sheet').classList.add('open');
+}
+function paintSliders() {
+  $('sensV').textContent = SENS_LABEL[+$('sens').value];
+  $('gapV').textContent = (+$('gap').value / 1000).toFixed(1) + '초';
+}
+$('sens').oninput = paintSliders; $('gap').oninput = paintSliders;
+$('openSet').onclick = openSettings;
+$('cancelSet').onclick = () => $('sheet').classList.remove('open');
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').classList.remove('open'); });
+$('showKey').onclick = () => {
+  const k = $('key'); const show = k.type === 'password';
+  k.type = show ? 'text' : 'password'; $('showKey').textContent = show ? '숨김' : '보기';
+};
+$('saveSet').onclick = () => {
+  S.key = $('key').value.trim(); S.model = sel.value; S.modelCustom = $('modelCustom').value.trim();
+  S.autoFb = $('autoFb').checked; S.sens = +$('sens').value; S.gap = +$('gap').value;
+  ['key', 'model', 'modelCustom', 'autoFb', 'sens', 'gap'].forEach(k => store.set(k, S[k]));
+  activeModel = pickModel(); safeMode = false;
+  $('sheet').classList.remove('open'); toast('저장했어요');
+};
+$('test').onclick = async () => {
+  const key = $('key').value.trim();
+  const model = $('modelCustom').value.trim() || sel.value;
+  const out = $('testOut');
+  if (!key) { out.textContent = '키를 먼저 넣어 주세요.'; return; }
+  out.textContent = '확인 중…';
+  try {
+    const res = await fetch(API + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: 'Translate to Korean: Hello' }] }] })
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { out.textContent = '✗ ' + apiError(res.status, j).message; return; }
+    const t = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    out.textContent = '✓ 사용 가능해요 (' + model + '): ' + t.slice(0, 40);
+  } catch (e) { out.textContent = '✗ 인터넷 연결을 확인해 주세요.'; }
+};
+
+/* ---------- 시작 ---------- */
+paintTargets(); paintFont(); updateStatus();
+if (!S.key) setTimeout(openSettings, 300);
+}
+</script>
+</body>
+</html>
